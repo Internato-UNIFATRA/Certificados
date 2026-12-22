@@ -275,7 +275,7 @@
     <section class="card search-card">
       <div class="search-title">Verificar Autenticidade do Documento</div>
       <p class="search-desc">
-        Digite o código impresso no rodapé do certificado ou declaração (ex.: <strong>UNIFATRA-INT-2026-A1B2C3</strong>)
+        Digite o código impresso no rodapé do certificado ou declaração (ex.: <strong>UNIFATRA-2026-K7M9-P2XQ-4R8W-N3VF</strong>)
         ou aponte a câmera do celular diretamente para o QR Code.
       </p>
       <form class="search-form" id="verifyForm">
@@ -283,7 +283,7 @@
           type="text"
           id="codeInput"
           class="code-input"
-          placeholder="UNIFATRA-INT-2026-XXXXXX"
+          placeholder="UNIFATRA-2026-XXXX-XXXX-XXXX-XXXX"
           autocomplete="off"
           spellcheck="false"
           required
@@ -301,8 +301,10 @@
     <section id="resultArea" class="hidden"></section>
 
     <p class="privacy-note">
-      Em conformidade com a <strong>LGPD (Lei nº 13.709/2018)</strong>, os registros são armazenados de forma
-      criptografada por código e os CPFs são exibidos parcialmente mascarados. Não é possível listar outros documentos.
+      Em conformidade com a <strong>LGPD (Lei nº 13.709/2018, Art. 6º, III)</strong>, cada registro utiliza código de
+      <strong>80 bits</strong>, criptografia <strong>AES-256-GCM</strong> com derivação lenta
+      <strong>PBKDF2-SHA256 (150.000 iterações)</strong> e <strong>não armazena CPF</strong> neste portal público.
+      Não é possível listar outros documentos.
     </p>
   </main>
 
@@ -370,11 +372,32 @@
 
         try {
           const enc = new TextEncoder();
-          const idBuf = await crypto.subtle.digest("SHA-256", enc.encode("UNIFATRA-CERT-ID::" + code));
-          const fileId = bufToHex(idBuf).slice(0, 32);
-          const url = "dados/" + fileId.slice(0, 2) + "/" + fileId + ".json";
+          const PBKDF2_SALT = enc.encode("UNIFATRA-INTERNATO-CERT-V2-SALT");
+          const PBKDF2_ITERATIONS = 150000;
 
-          const resp = await fetch(url, { cache: "no-store" });
+          // Tenta formato v2 (PBKDF2-SHA256 150k iterações)
+          const baseKey = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]);
+          const bits = await crypto.subtle.deriveBits(
+            { name: "PBKDF2", hash: "SHA-256", salt: PBKDF2_SALT, iterations: PBKDF2_ITERATIONS },
+            baseKey,
+            512
+          );
+          const derived = new Uint8Array(bits);
+          let fileId = bufToHex(derived.slice(0, 16));
+          let keyBytes = derived.slice(16, 48);
+
+          let resp = await fetch("dados/" + fileId.slice(0, 2) + "/" + fileId + ".json", { cache: "no-store" });
+
+          // Fallback somente-leitura para eventuais códigos legados v1 (UNIFATRA-INT-YYYY-XXXXXX)
+          if (resp.status === 404 && /^UNIFATRA-INT-\d{4}-[0-9A-F]{6}$/.test(code)) {
+            const idBufV1 = await crypto.subtle.digest("SHA-256", enc.encode("UNIFATRA-CERT-ID::" + code));
+            fileId = bufToHex(idBufV1).slice(0, 32);
+            keyBytes = new Uint8Array(
+              await crypto.subtle.digest("SHA-256", enc.encode("UNIFATRA-CERT-KEY::" + code))
+            );
+            resp = await fetch("dados/" + fileId.slice(0, 2) + "/" + fileId + ".json", { cache: "no-store" });
+          }
+
           if (resp.status === 404) {
             showNotice(
               "err",
@@ -389,10 +412,9 @@
           }
 
           const envelope = await resp.json();
-          const keyHash = await crypto.subtle.digest("SHA-256", enc.encode("UNIFATRA-CERT-KEY::" + code));
           const key = await crypto.subtle.importKey(
             "raw",
-            keyHash,
+            keyBytes,
             { name: "AES-GCM" },
             false,
             ["decrypt"]
@@ -458,7 +480,6 @@
           renderItem("Beneficiário(a)", data.nome, "full highlight") +
           renderItem("Evento / Atividade", data.evento, "full") +
           renderItem("Tipo de Documento", data.tipo_documento + (data.categoria ? " — " + data.categoria : "")) +
-          renderItem("CPF (mascarado)", data.cpf_mascarado) +
           renderItem("Função / Atuação", data.funcao) +
           renderItem("Carga Horária", data.carga_horaria) +
           renderItem("Período de Realização", data.periodo) +
