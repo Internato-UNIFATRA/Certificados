@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Validação de Certificados — Internato Médico UNIFATRA</title>
+  <style>
+    :root {
+      --navy: #103868;
+      --navy-dark: #0b294d;
+      --gold: #c8b070;
+      --bg: #f3f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #d8e0ec;
+      --ok-bg: #f0fdf4;
+      --ok-border: #86efac;
+      --ok-text: #166534;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --warn-text: #92400e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: linear-gradient(90deg, var(--navy-dark), var(--navy));
+      color: #fff;
+      padding: 18px 20px;
+      border-bottom: 4px solid var(--gold);
+      box-shadow: 0 3px 12px rgba(11, 41, 77, 0.18);
+    }
+    .hdr-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .logo-wrap {
+      background: #fff;
+      border-radius: 7px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+    }
+    .logo-wrap img { height: 38px; width: auto; display: block; }
+    header h1 { font-size: 18.5px; font-weight: 700; letter-spacing: 0.2px; }
+    header p { font-size: 12.5px; color: #dbe6f5; margin-top: 2px; }
+
+    main {
+      width: 100%;
+      max-width: 780px;
+      margin: 28px auto 40px auto;
+      padding: 0 16px;
+      flex: 1;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: 0 4px 18px rgba(16, 56, 104, 0.06);
+    }
+    .search-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+    .search-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+    .search-form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .code-input {
+      flex: 1;
+      min-width: 220px;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: var(--navy);
+      text-transform: uppercase;
+    }
+    .code-input:focus {
+      outline: none;
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(16, 56, 104, 0.12);
+    }
+    .btn {
+      border: none;
+      background: var(--navy);
+      color: #fff;
+      padding: 11px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: var(--navy-dark); }
+    .btn-outline {
+      background: #fff;
+      color: var(--navy);
+      border: 1.5px solid #b9c9de;
+    }
+    .btn-outline:hover { background: #eef4fc; }
+
+    .notice {
+      margin-top: 16px;
+      padding: 13px 16px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .notice.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+    .notice.err { background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err-text); }
+    .notice.loading { background: #eef4fc; border: 1px solid #c6d8ee; color: var(--navy); }
+
+    .result-card {
+      margin-top: 20px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1.5px solid var(--ok-border);
+      background: #fff;
+      box-shadow: 0 4px 16px rgba(16, 56, 104, 0.07);
+    }
+    .result-card.revoked { border-color: var(--err-border); }
+
+    .status-banner {
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-bottom: 1px solid var(--ok-border);
+    }
+    .result-card.revoked .status-banner {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border-bottom-color: var(--err-border);
+    }
+    .status-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #16a34a;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .result-card.revoked .status-icon { background: #dc2626; }
+    .status-title { font-size: 16.5px; font-weight: 800; letter-spacing: 0.3px; }
+    .status-sub { font-size: 12.5px; opacity: 0.9; margin-top: 2px; }
+
+    .details-body { padding: 18px 22px; }
+    .revoked-reason {
+      background: #fef2f2;
+      border-left: 4px solid #dc2626;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #7f1d1d;
+      border-radius: 4px;
+    }
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 18px;
+    }
+    .dt-item.full { grid-column: span 2; }
+    .dt-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+    .dt-val {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .dt-val.highlight {
+      font-family: Georgia, serif;
+      font-size: 18px;
+      color: var(--navy);
+    }
+    .dt-val.mono {
+      font-family: 'Consolas', 'Courier New', monospace;
+      color: var(--navy);
+    }
+    .result-actions {
+      padding: 14px 22px 18px 22px;
+      border-top: 1px solid #eef2f7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .privacy-note {
+      margin-top: 18px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 18px 16px 26px 16px;
+    }
+    .hidden { display: none !important; }
+
+    @media (max-width: 600px) {
+      .details-grid { grid-template-columns: 1fr; }
+      .dt-item.full { grid-column: span 1; }
+      .btn { width: 100%; }
+    }
+    @media print {
+      body { background: #fff; }
+      .search-card, .privacy-note, .no-print { display: none !important; }
+      main { margin-top: 12px; max-width: 100%; }
+      .result-card { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hdr-inner">
+      <div class="logo-wrap">
+        <img src="logo_unifatra.png" alt="UNIFATRA">
+      </div>
+      <div>
+        <h1>Portal de Validação de Certificados</h1>
+        <p>Coordenação do Internato Médico — Curso de Medicina do Centro Universitário UNIFATRA</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card search-card">
+      <div class="search-title">Verificar Autenticidade do Documento</div>
+      <p class="search-desc">
+        Digite o código impresso no rodapé do certificado ou declaração (ex.: <strong>UNIFATRA-INT-2026-A1B2C3</strong>)
+        ou aponte a câmera do celular diretamente para o QR Code.
+      </p>
+      <form class="search-form" id="verifyForm">
+        <input
+          type="text"
+          id="codeInput"
+          class="code-input"
+          placeholder="UNIFATRA-INT-2026-XXXXXX"
+          autocomplete="off"
+          spellcheck="false"
+          required
+        >
+        <button type="submit" class="btn">Verificar Autenticidade</button>
+      </form>
+      <div id="fileProtoWarn" class="notice warn hidden">
+        A verificação online requer acesso via <strong>HTTPS</strong> (GitHub Pages) ou pelo link de teste local
+        aberto dentro do Gerador de Certificados (<code>http://127.0.0.1:8765/portal/</code>).
+      </div>
+    </section>
+
+    <div id="statusMsg" class="notice hidden"></div>
+
+    <section id="resultArea" class="hidden"></section>
+
+    <p class="privacy-note">
+      Em conformidade com a <strong>LGPD (Lei nº 13.709/2018)</strong>, os registros são armazenados de forma
+      criptografada por código e os CPFs são exibidos parcialmente mascarados. Não é possível listar outros documentos.
+    </p>
+  </main>
+
+  <footer>
+    Centro Universitário UNIFATRA — Uberlândia/MG &bull; Coordenação do Internato Médico
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+
+      function esc(s) {
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function bufToHex(buf) {
+        return Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      function b64ToBytes(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function showNotice(kind, htmlContent) {
+        const el = $("statusMsg");
+        el.className = "notice " + kind;
+        el.innerHTML = htmlContent;
+        el.classList.remove("hidden");
+      }
+
+      function hideNotice() {
+        $("statusMsg").classList.add("hidden");
+      }
+
+      async function verifyCode(rawCode) {
+        const code = String(rawCode || "").trim().toUpperCase();
+        const resultArea = $("resultArea");
+        resultArea.classList.add("hidden");
+        resultArea.innerHTML = "";
+
+        if (!code) {
+          showNotice("warn", "Informe o código de autenticidade do certificado.");
+          return;
+        }
+        if (!window.crypto || !window.crypto.subtle) {
+          showNotice(
+            "warn",
+            "Este navegador ou protocolo não oferece suporte a criptografia (Web Crypto). Acesse via <strong>HTTPS</strong> ou <code>localhost</code>."
+          );
+          return;
+        }
+
+        showNotice("loading", "Consultando registro criptografado para <strong>" + esc(code) + "</strong>...");
+
+        try {
+          const enc = new TextEncoder();
+          const idBuf = await crypto.subtle.digest("SHA-256", enc.encode("UNIFATRA-CERT-ID::" + code));
+          const fileId = bufToHex(idBuf).slice(0, 32);
+          const url = "dados/" + fileId.slice(0, 2) + "/" + fileId + ".json";
+
+          const resp = await fetch(url, { cache: "no-store" });
+          if (resp.status === 404) {
+            showNotice(
+              "err",
+              "<strong>Código não encontrado.</strong> Confira se os caracteres de <code>" +
+                esc(code) +
+                "</code> foram digitados corretamente ou se o certificado já foi publicado pela Coordenação."
+            );
+            return;
+          }
+          if (!resp.ok) {
+            throw new Error("HTTP " + resp.status);
+          }
+
+          const envelope = await resp.json();
+          const keyHash = await crypto.subtle.digest("SHA-256", enc.encode("UNIFATRA-CERT-KEY::" + code));
+          const key = await crypto.subtle.importKey(
+            "raw",
+            keyHash,
+            { name: "AES-GCM" },
+            false,
+            ["decrypt"]
+          );
+
+          const iv = b64ToBytes(envelope.iv);
+          const ct = b64ToBytes(envelope.ct);
+          const plainBuf = await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv, additionalData: enc.encode(code) },
+            key,
+            ct
+          );
+          const data = JSON.parse(new TextDecoder().decode(plainBuf));
+          hideNotice();
+          renderResult(data);
+        } catch (err) {
+          console.error(err);
+          showNotice(
+            "err",
+            "Não foi possível validar o código <code>" + esc(code) + "</code>. Verifique se o endereço foi acessado online e tente novamente."
+          );
+        }
+      }
+
+      function renderItem(label, value, extraClass = "") {
+        if (!value) return "";
+        return (
+          '<div class="dt-item ' + extraClass + '">' +
+          '  <div class="dt-label">' + esc(label) + "</div>" +
+          '  <div class="dt-val ' + (extraClass.includes("highlight") ? "highlight" : extraClass.includes("mono") ? "mono" : "") + '">' +
+          esc(value) +
+          "</div>" +
+          "</div>"
+        );
+      }
+
+      function renderResult(data) {
+        const isRevoked = String(data.status || "").toUpperCase() === "REVOGADO";
+        const nowStr = new Date().toLocaleString("pt-BR");
+        const reasonBlock = isRevoked
+          ? '<div class="revoked-reason"><strong>Motivo da revogação:</strong> ' +
+            esc(data.motivo_revogacao || "Cancelado pela Coordenação do Internato Médico.") +
+            (data.data_revogacao ? " (" + esc(data.data_revogacao) + ")" : "") +
+            "</div>"
+          : "";
+
+        const html =
+          '<div class="result-card ' + (isRevoked ? "revoked" : "") + '">' +
+          '  <div class="status-banner">' +
+          '    <div class="status-icon">' + (isRevoked ? "!" : "✓") + "</div>" +
+          "    <div>" +
+          '      <div class="status-title">' + (isRevoked ? "CERTIFICADO REVOGADO / CANCELADO" : "CERTIFICADO AUTÊNTICO") + "</div>" +
+          '      <div class="status-sub">' +
+          (isRevoked
+            ? "Este documento foi localizado, mas não possui mais validade perante a UNIFATRA."
+            : "Registro localizado e conferido com sucesso na base oficial da Coordenação do Internato Médico.") +
+          "      </div>" +
+          "    </div>" +
+          "  </div>" +
+          '  <div class="details-body">' +
+          reasonBlock +
+          '    <div class="details-grid">' +
+          renderItem("Beneficiário(a)", data.nome, "full highlight") +
+          renderItem("Evento / Atividade", data.evento, "full") +
+          renderItem("Tipo de Documento", data.tipo_documento + (data.categoria ? " — " + data.categoria : "")) +
+          renderItem("CPF (mascarado)", data.cpf_mascarado) +
+          renderItem("Função / Atuação", data.funcao) +
+          renderItem("Carga Horária", data.carga_horaria) +
+          renderItem("Período de Realização", data.periodo) +
+          renderItem("Cenário / Local", data.cenario) +
+          renderItem("Data de Emissão", data.data_emissao) +
+          renderItem("Código de Autenticidade", data.codigo, "mono") +
+          renderItem("Órgão Emissor", data.orgao, "full") +
+          "    </div>" +
+          "  </div>" +
+          '  <div class="result-actions">' +
+          '    <span>Consulta realizada em ' + esc(nowStr) + "</span>" +
+          '    <button type="button" class="btn btn-outline no-print" onclick="window.print()">Imprimir Comprovante</button>' +
+          "  </div>" +
+          "</div>";
+
+        const area = $("resultArea");
+        area.innerHTML = html;
+        area.classList.remove("hidden");
+      }
+
+      $("verifyForm").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const code = $("codeInput").value.trim().toUpperCase();
+        $("codeInput").value = code;
+        const url = new URL(window.location.href);
+        url.searchParams.set("c", code);
+        window.history.replaceState({}, "", url.toString());
+        verifyCode(code);
+      });
+
+      if (window.location.protocol === "file:") {
+        $("fileProtoWarn").classList.remove("hidden");
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const initialCode = params.get("c") || params.get("codigo") || (window.location.hash ? window.location.hash.slice(1) : "");
+      if (initialCode) {
+        $("codeInput").value = initialCode.trim().toUpperCase();
+        verifyCode(initialCode);
+      }
+    })();
+  </script>
+</body>
+</html>
